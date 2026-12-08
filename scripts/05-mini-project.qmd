@@ -1,0 +1,120 @@
+ ---
+title: "-05-mini-project and selection based on parent-offspring data"
+subtitle: "Environment Effects on laying date in Buzzards"
+author: "Milan van Maarschalkerweerd"
+date: "2026-12-03"
+editor_options:
+  chunk_output_type: console
+execute:
+  output: false
+  warning: false
+  message: false
+---
+
+# First read the setup file for functions as reading your google sheet database. 
+
+```{r}
+# include the setup file 
+source(here::here("scripts","01-setup.R"))
+```
+
+# authenticate & read the Google sheets database
+This reads the flycatcher data from Drenthe from Google sheets
+
+```{r}
+gsheets_auth(email = "m.w.h.van.maarschalkerweerd@student.rug.nl") 
+
+
+data <-read_gsdb("https://docs.google.com/spreadsheets/d/1p6LpEnmEB0ROeSyBkrhJqNT1NQQUsVqwZfPISjeNRzs/edit?gid=1086518274#gid=1086518274")
+
+``` 
+
+# Left join the different datasets to create a final dataset
+
+```{r}
+
+buzz_db <- left_join(
+  data$fact_reproduction,
+  data$dim_years %>%
+    select(year, vole_march, vole_august, sahel_index, hellmann_winter, nao_winter),
+  by = "year"
+)
+
+# We now have a database with individual_ID for each bird and the corresponding yearly information that we will use for the analysis
+# This is the winter Index, the voles and the reproductive successes as well as the age for each individual in each year. 
+
+# We will now add a collumn 'reproductive success' that is the ratio of the number of eggs laid and the number of fledglings.
+
+buzz_db <- buzz_db %>%
+  mutate(reproductive_success = (fledged / eggs) * 100)
+
+# Since we will be looking at laying date, only data from females will be included because otherwise we will get repeats
+
+buzz_db <- left_join(
+  buzz_db,
+  data$dim_individuals %>% select(individual_id, sex),
+  by = "individual_id"
+)
+
+buzz_db_fin <- buzz_db %>%
+    filter(sex == "1") 
+
+# This is now the final database
+
+``` 
+
+# Making explorative plots to guide the analysis
+```{r}
+
+ggplot2::ggplot(data =buzz_db_fin, aes(x = vole_march, y = reproductive_success)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Vole abundance in March", y = "Reproductive Success (%)") +
+  theme_minimal()
+# There seems to be minimal correlation between vole abundance and reproductive success.
+
+
+ggplot2::ggplot(data =buzz_db_fin, aes(x = vole_march, y = layingdate)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Vole abundance in March", y = "Laying Date (days since Jan 1)") +
+  theme_minimal()
+# There seems to be a negative correlation between vole abundance and laying date, meaning that when there are more voles, the birds lay earlier.
+
+
+ggplot2::ggplot(data =buzz_db_fin, aes(x = hellmann_winter, y = layingdate)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Hellman Winter Index", y = "Laying Date (days since Jan 1)") +
+  theme_minimal()
+# There seems to be a positive correlation between the Hellman Winter Index and laying date, meaning that when the winter is harsher (higher index), the birds lay later.
+
+ggplot2::ggplot(data =buzz_db_fin, aes(x = sahel_index, y = layingdate)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Sahel Index", y = "Laying Date (days since Jan 1)") +
+  theme_minimal()
+# There is very little correlation between the Sahel Index and laying date, meaning that the conditions in the Sahel do not seem to affect the laying date of the birds.
+
+buzz_db_fin |>
+        filter(fledged > 0) |>
+ggplot2::ggplot( data = _, aes(x = hellmann_winter, y = fledged)) + 
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Winter index", y = "Fledglings") +
+  theme_minimal()
+
+buzz_db_fin |>
+        filter(fledged > 0) |>
+ggplot2::ggplot( data = _, aes(x = vole_march, y = fledged)) + 
+  geom_point(aes(color = as.factor(individual_id))) +
+  geom_smooth(method = "lm") +
+  labs(x = "Voles march", y = "Fledglings") +
+  theme_minimal()
+
+```
+
+```{r}
+
+
+```
